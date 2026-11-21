@@ -103,10 +103,64 @@ cd Does-Bangalore-Traffic-Explain-House-Prices-
 pip install -r requirements.txt # or: pip install torch pandas numpy xgboost rapidfuzz psutil matplotlib seaborn
 ```
 
-### Run All Experiments & Stream Server Logs
+### Run Pipeline & Tests
 ```bash
+# 1. Run Comprehensive Regression Test Suite (8 Tests)
+python tests/test_pipeline_corrections.py
+
+# 2. Run Corrected & Leakage-Free Pipeline (Phase 2 with Heteroscedastic NLL)
+python scripts/run_all_experiments_corrected.py
+
+# 3. (Optional) Run Historical Baseline Pipeline
 python scripts/run_all_experiments.py
 ```
+
+### Interactive Streamlit Real Estate Analytics Dashboard
+Launch the interactive web dashboard to explore property valuations, 90% conformal intervals, epistemic vs aleatoric uncertainty breakdowns, peak/off-peak commute accessibility across 5 tech hubs, and the interactive Bangalore spatial graph network:
+
+```bash
+# Launch dashboard (either command works)
+streamlit run dashboard.py
+# or:
+streamlit run app.py
+
+# Run Automated Dashboard Test Suite (6 Tests)
+python tests/test_dashboard.py
+```
+
+#### Dashboard Modules & Tabs:
+1. **Property Parameter Sidebar**: Locality selection across all 152 canonical Bangalore graph nodes, BHK, total sqft, bathrooms, balconies, area type, and possession status with strict input validation.
+2. **💰 Price Valuation & Bounds**: Point valuation (Lakhs & INR), 90% Conformal lower/upper bounds, interval width, unit rate per sqft, and visual range bar.
+3. **📊 Uncertainty Decomposition**: Epistemic variance ($\sigma^2_{\text{epistemic}}$) vs. aleatoric noise ($\sigma^2_{\text{aleatoric}}$) donut breakdown, and predictive valuation probability density curve.
+4. **🚗 Commute & Accessibility**: Peak vs. off-peak commute duration comparisons to Whitefield, Bellandur / ORR, Electronic City, Manyata Tech Park, and MG Road / CBD with congestion ratios and Namma Metro transit details.
+5. **🗺️ Spatial Graph & Locality Network**: Interactive Plotly map rendering all 152 Bangalore localities, key tech hubs, and dynamic edge connections to the top Dual Adjacency Matrix (DAM) neighbors.
+6. **🔬 Model Architecture & Benchmarks**: Scientific formulations ($A_{\text{static}}$, $A_{\text{dynamic}}$, heteroscedastic NLL, split conformal calibration) and the corrected benchmark comparison table.
+
+### Single-Property Valuation & Conformal Inference CLI
+The standalone inference engine (`scripts/predict.py`) operates 100% self-contained from the corrected checkpoint (`models/gdag_hybrid_housing_model_corrected.pt`) without needing any dataset CSVs:
+
+```bash
+# 1. Predict 3 BHK in Whitefield (1650 sqft)
+python scripts/predict.py --bhk 3 --sqft 1650 --locality "Whitefield"
+
+# 2. Predict 2 BHK in Indiranagar (1200 sqft)
+python scripts/predict.py --bhk 2 --sqft 1200 --locality "Indiranagar"
+
+# 3. Predict 4 BHK in Bellandur with custom bath and area type
+python scripts/predict.py --bhk 4 --sqft 2400 --locality "Bellandur" --bath 4 --area_type "Plot  Area"
+
+# 4. Run Automated Inference Validation Suite (4 Tests)
+python tests/test_standalone_inference.py
+```
+
+#### CLI Parameters:
+- `--bhk` *(int, required)*: Number of bedrooms (e.g. 2, 3, 4).
+- `--sqft` *(float, required)*: Total property area in square feet.
+- `--locality` *(str, required)*: Bangalore locality name (fuzzy matching supported, rejects unknown localities).
+- `--bath` *(int, optional)*: Number of bathrooms (defaults to BHK).
+- `--balcony` *(int, optional)*: Number of balconies (default: 1).
+- `--ready_to_move` *(int, optional: 0 or 1)*: Ready-to-move status (default: 1).
+- `--area_type` *(str, optional)*: `Super built-up  Area` (default), `Built-up  Area`, `Plot  Area`, `Carpet Area`.
 
 ### Inspect Live Logs
 ```bash

@@ -146,30 +146,45 @@ class HybridGDAGHousingModel(nn.Module):
         
         # 5. Predictions
         mean = self.head_mean(rep).squeeze(-1)
-        logvar = self.head_logvar(rep).squeeze(-1)
+        # Apply numerical stability constraints to log-variance (Kendall & Gal 2017)
+        raw_logvar = self.head_logvar(rep).squeeze(-1)
+        logvar = torch.clamp(raw_logvar, min=-7.0, max=7.0)
         return mean, logvar
 
     def predict_mc_dropout(self, x_tab, x_commute, locality_ids, node_features, norm_dam, n_samples=30):
         """
-        Inference with Monte Carlo Dropout enabled to quantify epistemic uncertainty.
+        Inference with Monte Carlo Dropout enabled.
+        Evaluates epistemic uncertainty (model weight spread) and aleatoric uncertainty (heteroscedastic noise) separately.
         """
         self.train() # Enable dropout during evaluation
         means = []
+        aleatoric_vars = []
         with torch.no_grad():
             for _ in range(n_samples):
-                mu, _ = self.forward(x_tab, x_commute, locality_ids, node_features, norm_dam)
+                mu, logvar = self.forward(x_tab, x_commute, locality_ids, node_features, norm_dam)
                 means.append(mu.cpu().numpy())
-        means = np.stack(means, axis=0)
+                aleatoric_vars.append(torch.exp(logvar).cpu().numpy())
+
+        means = np.stack(means, axis=0) # [n_samples, batch_size]
+        aleatoric_vars = np.stack(aleatoric_vars, axis=0) # [n_samples, batch_size]
+
         mc_mean = np.mean(means, axis=0)
-        mc_std = np.std(means, axis=0)
-        return mc_mean, mc_std
+        epistemic_var = np.var(means, axis=0)
+        aleatoric_var = np.mean(aleatoric_vars, axis=0)
+        total_var = epistemic_var + aleatoric_var
+
+        epistemic_std = np.sqrt(np.maximum(epistemic_var, 1e-8))
+        aleatoric_std = np.sqrt(np.maximum(aleatoric_var, 1e-8))
+        total_std = np.sqrt(np.maximum(total_var, 1e-8))
+
+        return mc_mean, total_std, epistemic_std, aleatoric_std
 
 # ==============================================================================
-# 4. CONFORMAL PREDICTION (Split Conformal Prediction / CQR Guarantee)
+# 4. CONFORMAL PREDICTION (Split Conformal Prediction with Absolute Residuals)
 # ==============================================================================
 class ConformalPredictionCalibrator:
     """
-    Distribution-Free Conformal Prediction guaranteeing 1 - alpha coverage on unseen localities:
+    Distribution-Free Split Conformal Prediction with exact finite-sample coverage guarantee:
     Residual non-conformity score: R_i = |y_i - \hat{y}_i|
     Quantile threshold: q = Quantile_{ (1 - alpha)(1 + 1/n) }(R)
     Prediction Interval: [\hat{y} - q, \hat{y} + q]
@@ -183,7 +198,7 @@ class ConformalPredictionCalibrator:
         n = len(residuals)
         quantile_level = min(1.0, math.ceil((n + 1) * (1.0 - self.alpha)) / n)
         self.q_hat = float(np.quantile(residuals, quantile_level))
-        logger.info(f"Conformal calibrator fitted on {n} calibration samples: alpha={self.alpha} -> q_hat={self.q_hat:.4f}")
+        logger.info(f"Split conformal calibrator fitted on {n} calibration samples: alpha={self.alpha} -> q_hat={self.q_hat:.4f}")
         return self.q_hat
 
     def predict_interval(self, y_pred):
@@ -198,9 +213,11 @@ def heteroscedastic_nll_loss(y_true, mean, logvar):
     """
     Negative Log-Likelihood for heteroscedastic Gaussian regression:
     Loss = 0.5 * exp(-logvar) * (y - mean)^2 + 0.5 * logvar
+    Numerically bounded to prevent gradient explosion or collapse.
     """
-    precision = torch.exp(-logvar)
-    loss = 0.5 * precision * (y_true - mean) ** 2 + 0.5 * logvar
+    clamped_logvar = torch.clamp(logvar, min=-7.0, max=7.0)
+    precision = torch.exp(-clamped_logvar)
+    loss = 0.5 * precision * (y_true - mean) ** 2 + 0.5 * clamped_logvar
     return torch.mean(loss)
 
 if __name__ == "__main__":

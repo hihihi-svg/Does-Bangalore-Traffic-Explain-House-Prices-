@@ -1,19 +1,34 @@
-# Python bytecode & cache
+
+# Python cache
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
 .pytest_cache/
 
-# Jupyter Notebook checkpoints
-.ipynb_checkpoints/
-*/.ipynb_checkpoints/*
-
 # Virtual environments
+.venv/
 venv/
 env/
-.env/
 
-# OS metadata
+# Logs
+logs/
+**/logs/
+*.log
+
+# IDE files
+.vscode/
+.idea/
+
+# OS files
 .DS_Store
 Thumbs.db
+
+# Temporary files
+*.tmp
+*.bak
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Jupyter
+.ipynb_checkpoints/

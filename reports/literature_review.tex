@@ -1,0 +1,186 @@
+% =============================================================================
+%  One-page Literature Review
+%  Project: Does Bangalore Traffic Explain House Prices? Uncertainty-Aware Price
+%           Prediction with Road-Network GNNs and Bayesian Heads
+%  Compile: pdflatex literature_review.tex   (or: tectonic literature_review.tex)
+% =============================================================================
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[a4paper,top=1.35cm,bottom=1.35cm,left=1.5cm,right=1.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}          % Times-style text and math
+\usepackage{microtype}                     % better justification, no overfull lines
+\usepackage{multicol}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\columnsep}{0.55cm}
+\setlength{\parindent}{1em}
+\setlength{\parskip}{0pt}
+\linespread{0.97}
+\pagestyle{empty}
+
+% Compact IEEE-style section headings: "A. Title"
+\renewcommand{\thesection}{\Alph{section}}
+\titleformat{\section}{\normalfont\fontsize{10}{11}\bfseries}{\thesection.}{0.4em}{}
+\titlespacing*{\section}{0pt}{4.5pt plus 1pt minus 1pt}{2pt plus 0.5pt}
+
+\newcommand{\qhat}{\hat{q}}
+
+\begin{document}
+
+% ------------------------------ Title block ----------------------------------
+\begin{center}
+  {\fontsize{12.5}{14}\selectfont\bfseries Does Bangalore Traffic Explain House Prices? Uncertainty-Aware Price Prediction\\[1pt]
+   with Road-Network GNNs and Bayesian Heads}\\[3pt]
+  {\small\scshape Literature Review}
+\end{center}
+\vspace{-6pt}
+\noindent\rule{\textwidth}{0.4pt}
+\vspace{-14pt}
+
+\begin{multicols}{2}
+
+% -----------------------------------------------------------------------------
+\section{Traditional Real Estate Price Prediction}
+Hedonic pricing theory treats a dwelling as a bundle of characteristics whose
+implicit prices are revealed through observed market prices; Rosen showed that
+the resulting equilibrium price function is, in general, non-linear~[1].
+Empirical valuation has accordingly moved from linear hedonic regression towards
+flexible ensemble learners such as Random Forest and gradient-boosted trees, of
+which XGBoost~[2] provides a regularised, sparsity-aware and scalable
+implementation that captures non-linear interactions among structural
+attributes. These tabular models nevertheless treat each listing as an
+independent record: location usually enters as a categorical label or raw
+coordinates, so dependence between neighbouring areas and the transport network
+connecting them is not represented explicitly.
+
+% -----------------------------------------------------------------------------
+\section{Spatial Machine Learning for Property Valuation}
+Residential prices are spatially dependent: nearby dwellings share amenities,
+infrastructure and neighbourhood reputation, so prediction errors are rarely
+independent across space. Classical spatial regression encodes this dependence
+through a predefined spatial weight matrix, whereas graph representation
+learning lets the neighbourhood structure be learned from data. Das
+\textit{et~al.}~[3] represented houses and points of interest as nodes of a
+multipartite geo-spatial network and learned embeddings (GSNE) that, when
+concatenated with structural features, consistently improved price prediction
+across several real-world datasets and downstream regressors. The relations in
+such graphs are, however, defined by geographic proximity to amenities rather
+than by travel conditions on the road network.
+
+% -----------------------------------------------------------------------------
+\section{Road Networks, Traffic and Property Prices}
+Accessibility to employment and transport infrastructure is widely expected to
+be capitalised into housing values. Evidence is substantial but heterogeneous:
+a meta-analysis by Debrezion \textit{et~al.}~[4] found that proximity to railway
+stations is generally associated with property-value premiums whose magnitude
+varies with distance band, property type and rail system, and that including
+competing accessibility variables such as highway proximity changes the
+estimated station effect. Accessibility is most often operationalised as
+straight-line distance to a station or business district. In congested cities
+this is an incomplete proxy for travel cost, because localities equidistant from
+an employment centre can differ in road connectivity and corridor-specific
+peak-hour delay, and distance-only features cannot express the contrast between
+peak and off-peak travel. Bangalore, where employment is distributed across
+several dispersed technology clusters, is a pertinent setting for this question.
+
+% -----------------------------------------------------------------------------
+\section{Graph Neural Networks and Uncertainty Estimation}
+Graph Convolutional Networks (GCNs)~[5] use a first-order approximation of
+spectral graph convolution, propagating node features through a symmetrically
+normalised adjacency matrix with self-loops so that each node aggregates
+information from its neighbours. For traffic forecasting in Bangalore,
+Ravichandran \textit{et~al.}~[6] proposed a Gaussian dual adjacency graph
+(GDAG-SCTT), combining Gaussian-kernel dynamic adjacency with a spatially
+correlated GCN and LSTM-based temporal modelling on Bangalore traffic data. That
+work addresses traffic prediction, not property valuation, and leaves open
+whether dual static--dynamic graphs carry information relevant to housing
+markets. Deep regressors also return point estimates without confidence.
+Kendall and Gal~[7] distinguished epistemic uncertainty, approximated through
+Monte Carlo (MC) Dropout, from aleatoric observation noise, and showed that a
+heteroscedastic head predicting an input-dependent variance under a Gaussian
+negative log-likelihood learns to attenuate the loss on noisy observations.
+
+% -----------------------------------------------------------------------------
+\section{Conformal Prediction}
+Bayesian approximations yield uncertainty estimates but do not guarantee
+calibration. Split conformal prediction~[8] wraps any point predictor: the
+empirical quantile $\qhat$ of absolute residuals on a held-out calibration set
+defines intervals $\hat{y}\pm\qhat$ with finite-sample marginal coverage of at
+least $1-\alpha$, provided calibration and test data are exchangeable. For
+property valuation, such intervals communicate a plausible price range rather
+than a single figure. Exchangeability may not hold when a model is applied to
+localities absent from training, so coverage under spatial hold-out must be
+verified empirically rather than assumed.
+
+% -----------------------------------------------------------------------------
+\section{Research Gap and Positioning of This Project}
+The reviewed literature offers valuation models driven mainly by structural
+attributes~[1],~[2], graph embeddings built on geographic
+proximity~[3], evidence that transport accessibility is capitalised into
+prices, typically measured by distance~[4], dual-adjacency GCNs developed
+for traffic forecasting~[6], and separate tools for approximate
+Bayesian~[7] and distribution-free~[8] uncertainty. These strands are
+rarely combined to examine whether locality connectivity and peak-hour commute
+friction add predictive information beyond structural attributes, or whether
+the resulting intervals remain calibrated for unseen localities.
+
+This project investigates that question for Bangalore. It adapts the GDAG
+concept of~[6] to a locality graph that sums a static proximity-based
+connectivity matrix and a dynamic Gaussian-kernel similarity matrix over
+modelled commute profiles to five employment hubs, encodes it with a hybrid
+GDAG-GNN alongside a tabular encoder, trains a heteroscedastic Gaussian head,
+separates epistemic (MC Dropout) from aleatoric uncertainty, and calibrates
+intervals with split conformal prediction. Generalisation is assessed with
+random splits and Leave-Locality-Out cross-validation in transductive and
+inductive variants. The commute features are modelled estimates, derived from
+great-circle distance with a fixed circuity factor and corridor-specific peak
+and off-peak speed assumptions, not live or observed traffic; the project
+therefore tests the predictive value of modelled accessibility rather than of
+measured congestion.
+
+\end{multicols}
+
+% ------------------------------ References -----------------------------------
+\vspace{-8pt}
+\noindent\rule{\textwidth}{0.4pt}
+\vspace{-13pt}
+\begin{multicols}{2}
+\noindent{\fontsize{9}{10}\bfseries References}\par\vspace{1pt}
+\footnotesize
+\begin{enumerate}[label={[\arabic*]},leftmargin=*,labelsep=0.4em,itemsep=0.5pt,topsep=0pt,parsep=0pt]
+  \item S.~Rosen, ``Hedonic prices and implicit markets: Product differentiation
+        in pure competition,'' \textit{J. Political Economy}, vol.~82, no.~1,
+        pp.~34--55, 1974, doi:~10.1086/260169.
+  \item T.~Chen and C.~Guestrin, ``XGBoost: A scalable tree boosting system,''
+        in \textit{Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and Data
+        Mining}, 2016, pp.~785--794, doi:~10.1145/2939672.2939785.
+  \item S.~S.~S.~Das, M.~E.~Ali, Y.-F.~Li, Y.-B.~Kang, and T.~Sellis,
+        ``Boosting house price predictions using geo-spatial network embedding,''
+        \textit{Data Mining and Knowledge Discovery}, vol.~35, pp.~2221--2250,
+        2021, doi:~10.1007/s10618-021-00789-x.
+  \item G.~Debrezion, E.~Pels, and P.~Rietveld, ``The impact of railway stations
+        on residential and commercial property value: A meta-analysis,''
+        \textit{J. Real Estate Finance and Economics}, vol.~35, no.~2,
+        pp.~161--180, 2007, doi:~10.1007/s11146-007-9032-z.
+  \item T.~N.~Kipf and M.~Welling, ``Semi-supervised classification with graph
+        convolutional networks,'' in \textit{Proc. Int. Conf. Learning
+        Representations (ICLR)}, 2017.
+  \item S.~K.~Ravichandran, C.-S.~Shieh, M.-F.~Horng, A.~Ramu, and A.~Sasi,
+        ``Gaussian dual adjacency graph based spatial correlated and temporal
+        time dependent traffic prediction in Bangalore City,''
+        \textit{Scientific Reports}, vol.~15, Art.~no.~41208, 2025,
+        doi:~10.1038/s41598-025-25075-4.
+  \item A.~Kendall and Y.~Gal, ``What uncertainties do we need in Bayesian deep
+        learning for computer vision?'' in \textit{Advances in Neural Information
+        Processing Systems}, vol.~30, 2017, pp.~5574--5584.
+  \item J.~Lei, M.~G'Sell, A.~Rinaldo, R.~J.~Tibshirani, and L.~Wasserman,
+        ``Distribution-free predictive inference for regression,''
+        \textit{J. American Statistical Association}, vol.~113, no.~523,
+        pp.~1094--1111, 2018, doi:~10.1080/01621459.2017.1307116.
+\end{enumerate}
+\end{multicols}
+
+\end{document}

@@ -1,0 +1,8 @@
+Experiment,Features,Random RMSE,Random MAE,Random MAPE (%),Random R²,5-Fold LLO RMSE,LLO Std,90% PICP (%),MPIW,NLL
+Exp 1A: Tabular XGBoost,8 Tabular,0.267,0.2078,5.09,0.6706,0.2721,0.0232,,,
+Exp 1B: Tabular MLP,8 Tabular,0.3024,0.2399,5.72,0.5775,,,,,
+Exp 2: Tabular + Commute XGBoost,23 (Tab + Comm),0.2219,0.1682,4.12,0.7723,0.2649,0.0159,,,
+Exp 3: Hybrid GDAG-GNN (Transductive LLO),23 + 152-Node GDAG,0.2299,0.1807,4.41,0.7556,0.2731,0.0184,,,
+Exp 3: Hybrid GDAG-GNN (Inductive LLO),23 + Masked GDAG,0.2299,0.1807,4.41,0.7556,0.2706,0.0164,,,
+Exp 4A: GDAG-GNN MC Dropout (30x),23 + GDAG + UQ,0.2294,0.1808,4.42,0.7569,,,90.96,0.7663,-0.0867
+Exp 4B: GDAG-GNN Split Conformal (α=0.10),23 + GDAG + Conformal,0.2299,0.1807,4.41,0.7556,,,90.73,0.7688,-0.0508

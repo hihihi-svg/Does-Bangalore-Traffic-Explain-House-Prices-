@@ -1,0 +1,347 @@
+% =============================================================================
+%  PROJECT TECHNICAL EXPLANATION (EXACTLY 3-PAGE COMPREHENSIVE REPORT)
+%  Project: Does Bangalore Traffic Explain House Prices? Uncertainty-Aware Price
+%           Prediction with Road-Network GNNs and Bayesian Heads
+%  Compile: tectonic PROJECT_TECHNICAL_EXPLANATION.tex
+% =============================================================================
+\documentclass[9pt,a4paper]{article}
+
+\usepackage[a4paper,top=1.20cm,bottom=1.20cm,left=1.25cm,right=1.25cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{microtype}
+\usepackage{multicol}
+\usepackage{titlesec}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{capt-of}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,calc}
+
+% Column separation and typography
+\setlength{\columnsep}{0.50cm}
+\setlength{\parindent}{0.9em}
+\setlength{\parskip}{0pt}
+\linespread{0.95}
+
+% Section headings formatting
+\titleformat{\section}{\normalfont\fontsize{8.8}{9.8}\bfseries}{\thesection.}{0.3em}{}
+\titlespacing*{\section}{0pt}{3pt plus 1pt minus 1pt}{1.2pt plus 0.5pt}
+
+\titleformat{\subsection}{\normalfont\fontsize{8.0}{9.0}\bfseries\itshape}{\thesubsection}{0.3em}{}
+\titlespacing*{\subsection}{0pt}{2pt plus 1pt minus 1pt}{0.8pt plus 0.5pt}
+
+\newcommand{\qhat}{\hat{q}}
+
+\begin{document}
+
+% =============================================================================
+% PAGE 1: INTRODUCTION, PROBLEM AND DATASET CONSTRUCTION
+% =============================================================================
+
+\begin{center}
+  {\fontsize{12}{13.5}\selectfont\bfseries Does Bangalore Traffic Explain House Prices? Uncertainty-Aware Price Prediction\par\vspace{1.5pt}
+   with Road-Network GNNs and Bayesian Heads}\par\vspace{2pt}
+  {\fontsize{8.2}{9.2}\selectfont\scshape Part I: Introduction, Problem Formulation, and Dataset Engineering Pipeline}
+\end{center}
+\vspace{-8pt}
+\noindent\rule{\textwidth}{0.4pt}
+\vspace{-11pt}
+
+\begin{multicols}{2}
+
+\section{Introduction and Problem Formulation}
+Predicting residential property prices in rapidly growing Indian tech capitals like Bangalore presents structural complexities that classical valuation techniques fail to capture. Standard real estate models treat property valuations primarily as functions of intrinsic property attributes---such as total square footage, bedroom count (BHK), bathroom count, and area type. However, housing markets in hyper-growth technological clusters are fundamentally driven by spatial friction, commuter accessibility, and urban infrastructure bottlenecks.
+
+\textbf{Why Tabular Attributes Are Insufficient:} Two physically identical properties (e.g., 2 BHK, 1,200 sqft) located in different Bangalore localities command starkly different prices. A 2 BHK listing in Indiranagar trades at an average of ₹ 138 Lakhs, whereas the same physical layout in Electronic City trades at ₹ 25 Lakhs. Intrinsic housing features reflect internal utility but ignore the economic capitalisation of location.
+
+\textbf{Why Straight-Line Distance Fails:} Classical spatial models often introduce geographic coordinates or Euclidean straight-line distance to the Central Business District (CBD). In Bangalore, Euclidean distance is misleading because: (i) employment is polycentric across distant clusters (Whitefield, Bellandur/ORR, Electronic City, Manyata Tech Park, MG Road); (ii) Bangalore's road network features a severe circuity/tortuosity factor ($\approx 1.32\times$), so road distance substantially exceeds Euclidean distance; and (iii) directional congestion bottlenecks (e.g., Silk Board, Marathahalli, Hebbal flyover) generate acute peak delays ($13.5\text{ km/h}$ peak vs. $32\text{ km/h}$ off-peak).
+
+\textbf{The Hazard of Point Predictions:} Deterministic models output a single price estimate, hiding intrinsic observation noise (unobserved interior finish, view, floor elevation) and model parameter uncertainty in data-sparse localities. Calibrated intervals are essential.
+
+\textbf{Core Objective:} This project evaluates whether road network connectivity and modelled peak commute times explain residual house price variance beyond tabular attributes, and whether predictive uncertainty can be calibrated across unobserved localities. We evaluate predictive associations, not causal claims.
+
+\section{Dataset Inventory and Provenance}
+The project harmonizes six distinct datasets located in \texttt{data/}:
+\begin{enumerate}[leftmargin=*,noitemsep,topsep=1pt,label=\textbf{\arabic*.}]
+  \item \textbf{Raw Housing Listings (\texttt{Bengaluru\_House\_Data.csv}):} 13,320 rows $\times$ 9 columns from Kaggle real estate portal scrapes.
+  \item \textbf{Locality Master (\texttt{bangalore\_localities\_master.csv}):} 152 curated canonical Bangalore residential neighborhoods with centroid coordinates (lat, lon), administrative zones, and spatial quadrants.
+  \item \textbf{Road Graph Nodes \& Edges (\texttt{nodes.csv}, \texttt{edges.csv}):} Spatial graph of $|V|=152$ locality nodes (14 structural features) and $|E|=872$ directed road edges connecting neighboring localities within $10\text{ km}$ ($k=6$ nearest neighbors) weighted by distance decay.
+  \item \textbf{Namma Metro Stations (\texttt{bangalore\_metro\_stations.csv}):} 64 stations across Purple, Green, Yellow, and Pink lines.
+  \item \textbf{Technology Clusters (\texttt{bangalore\_tech\_hubs.csv}):} Coordinates for 5 primary tech hubs (Whitefield, Bellandur, Electronic City, Manyata, MG Road).
+  \item \textbf{Locality Traffic Matrix (\texttt{traffic\_matrix.csv}):} 152 rows $\times$ 35 columns of modelled commute features.
+\end{enumerate}
+
+\textbf{Provenance Notice:} Commute features are \textbf{modelled synthetic estimates} based on network routing and speed multipliers, \textbf{not live GPS probe streams} or real-time APIs.
+
+\section{Data Engineering and Merging Pipeline}
+The integration script (\texttt{scripts/build\_bangalore\_dataset.py}) unifies these multi-modal sources through specific relational join keys:
+\begin{enumerate}[leftmargin=*,noitemsep,topsep=1pt,label=\textbf{Step \arabic*.}]
+  \item \textit{Locality Normalization:} Cleans raw location strings and applies token sort fuzzy matching (\texttt{rapidfuzz}, cutoff $\ge 85$) against the 152 canonical master names.
+  \item \textit{Spatial Centroid Join:} Joins \texttt{latitude}, \texttt{longitude}, \texttt{zone}, and \texttt{spatial\_quadrant} using \texttt{canonical\_locality\_name} as the key.
+  \item \textit{Namma Metro Matching:} For each centroid, minimizes Haversine distance to all 64 metro stations, appending nearest station, line, and feeder access time.
+  \item \textit{Commute Modeling:} Computes road distance $d_{\text{road}} = 1.32 \times d_{\text{Euclidean}}$ to the 5 hubs. Peak ($t_{\text{peak}}$) and off-peak ($t_{\text{offpeak}}$) commute times are calculated using corridor speeds ($13.5$--$17\text{ km/h}$ peak vs. $28$--$38\text{ km/h}$ off-peak) and flyover bottleneck delay penalties ($6$--$10\text{ min}$).
+  \item \textit{Master Table Creation:} Compiles listings, transit features, and commute vectors into \texttt{bangalore\_housing\_spatial\_commute\_dataset.csv}.
+\end{enumerate}
+
+\end{multicols}
+
+\vspace{-10pt}
+\begin{center}
+\captionof{table}{Representative listings from the unified master dataset (\texttt{data/bangalore\_housing\_spatial\_commute\_dataset.csv}).}
+\label{tab:sample_data}
+\fontsize{7.2}{8.5}\selectfont
+\renewcommand{\arraystretch}{0.92}
+\begin{tabularx}{\textwidth}{lrrrrrrrr}
+\toprule
+\textbf{Canonical Locality} & \textbf{BHK} & \textbf{Sqft (Cleaned)} & \textbf{Bath} & \textbf{Price (Lakhs)} & \textbf{Whitefield Peak (min)} & \textbf{Bellandur Peak (min)} & \textbf{Metro Dist (km)} & \textbf{Dataset Split} \\
+\midrule
+Electronic City Phase 2 & 2.0 & 1,056.0 & 2 & 39.07 & 108.9 & 60.3 & 2.24 & Train (Fold 1) \\
+Whitefield & 2.0 & 1,170.0 & 2 & 38.00 & 13.3 & 64.9 & 1.32 & Val (Fold 2) \\
+Indiranagar & 4.0 & 2,200.0 & 4 & 200.00 & 79.4 & 50.9 & 0.00 & Train (Fold 1) \\
+Hebbal & 3.0 & 1,760.0 & 2 & 123.00 & 112.9 & 97.6 & 6.53 & Train (Fold 2) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\vspace{-9pt}
+
+\begin{multicols}{2}
+
+\section{Dataset Dimensions and Sampling Statistics}
+The dimensional progression through the pipeline is strictly verified:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=1pt]
+  \item \textbf{Raw Kaggle Listings:} 13,320 rows $\times$ 9 columns.
+  \item \textbf{Cleaned Tabular Data:} 10,009 rows $\times$ 14 columns.
+  \item \textbf{Unified Spatial Commute Dataset:} 10,008 rows $\times$ 57 columns (1 record excluded due to non-finite area).
+  \item \textbf{Locality Graph Topology:} $|V| = 152$ canonical nodes, $|E| = 872$ directed spatial edges.
+\end{itemize}
+
+\section{Preprocessing and Leak-Free Protocol}
+\textbf{Algorithm 1 (Local-Global Invariant IQR):} Outliers are removed via IQR bounds $[Q_1 - 1.5\cdot\text{IQR},\, Q_3 + 1.5\cdot\text{IQR}]$ evaluated globally on \texttt{total\_sqft\_cleaned} and \texttt{price\_per\_sqft}, and locally within BHK groups.
+
+\textbf{Strict Elimination of Data Leakage:} In the corrected pipeline (\texttt{src/gdag\_preprocessing.py}), outlier thresholds, continuous feature means, and standard deviations are computed \textbf{strictly on training folds}. Preprocessing parameters are frozen and applied to validation and test folds without target or feature leakage.
+
+\textbf{Target Transformation:} Due to positive skewness, the network optimizes on natural-log price: $y = \ln(\text{Price in Lakhs})$.
+
+\end{multicols}
+
+\newpage
+
+% =============================================================================
+% PAGE 2: MATHEMATICAL MODEL AND PROPOSED ARCHITECTURE
+% =============================================================================
+
+\begin{center}
+  {\fontsize{12}{13.5}\selectfont\bfseries Does Bangalore Traffic Explain House Prices? Uncertainty-Aware Price Prediction\par\vspace{1.5pt}
+   with Road-Network GNNs and Bayesian Heads}\par\vspace{2pt}
+  {\fontsize{8.2}{9.2}\selectfont\scshape Part II: Gaussian Dual Adjacency Graph (GDAG) Formulation and Hybrid Architecture}
+\end{center}
+\vspace{-8pt}
+\noindent\rule{\textwidth}{0.4pt}
+\vspace{-11pt}
+
+\begin{multicols}{2}
+
+\section{What Is a Graph in This Project?}
+The spatial urban environment of Bangalore is represented as a graph $G = (V, E)$, where each node $v_i \in V$ ($|V| = 152$) denotes a canonical residential locality (e.g., Whitefield, Indiranagar, HSR Layout). Edges $e_{ij} \in E$ ($|E| = 872$) represent spatial road connectivity between neighboring localities within $10\text{ km}$. Each node possesses an 11-dimensional feature vector $\mathbf{x}_i \in \mathbb{R}^{11}$ containing latitude, longitude, node degree, 5 peak commute times, average congestion ratio, distance to metro, and metro access time.
+
+\textit{Illustrative Example (Conceptual 3-Node Subgraph):} Consider Locality A (Whitefield), Locality B (Kadugodi, adjacent), and Locality C (Indiranagar, distant). In a physical road graph, A and B share an edge ($A_{\text{static}}[A, B] > 0$) because they are physically contiguous, whereas A and C have no direct edge ($A_{\text{static}}[A, C] = 0$). Graph learning enables properties in Kadugodi to borrow structural representation from Whitefield.
+
+\section{Gaussian Dual Adjacency Graph (GDAG)}
+The graph engine (\texttt{src/gdag\_spatial\_graph.py}) adapts the Dual Adjacency Matrix formulation from Ravichandran et al. (\textit{Nature Scientific Reports}, 2025):
+
+\subsection{Static Adjacency Matrix ($A_{\text{static}}$)}
+Captures physical road network topology. Edges are weighted by distance decay $w_{ij} = \exp(-d_{ij} / \sigma_{\text{dist}})$ with self-loops: $A_{\text{static}}[i, j] = w_{ij}, \, A_{\text{static}}[i, i] = 1.0$.
+
+\subsection{Dynamic Gaussian Adjacency Matrix ($A_{\text{dynamic}}$)}
+Captures functional commute-profile similarity. Two localities that are physically separated may share nearly identical travel frictions to all major tech hubs. Let $\mathbf{z}_i \in \mathbb{R}^7$ be the standardized vector of 5 peak commute times, congestion ratio, and metro distance. The Gaussian Radial Basis Function (RBF) kernel is:
+\begin{equation}
+A_{\text{dynamic}}[i, j] = \exp\left( -\frac{\|\mathbf{z}_i - \mathbf{z}_j\|^2}{2\sigma^2} \right), \quad (\sigma = 1.0, \, \tau = 0.35)
+\end{equation}
+Edges with similarity below threshold $\tau = 0.35$ are pruned, and diagonals are set to $1.0$.
+
+\subsection{Dual Adjacency Matrix (DAM) and Normalization}
+The two matrices are fused via summation, scaled, and symmetrically normalized:
+\begin{equation}
+\text{DAM} = \frac{A_{\text{static}} + A_{\text{dynamic}}}{\max(A_{\text{static}} + A_{\text{dynamic}})}, \quad \hat{A} = D^{-1/2} \, \text{DAM} \, D^{-1/2}
+\end{equation}
+where $D_{ii} = \sum_{j} \text{DAM}_{ij}$ prevents gradient explosion during message passing.
+
+\end{multicols}
+
+\vspace{-12pt}
+\begin{center}
+\begin{tikzpicture}[
+  box/.style={rectangle, draw=black, fill=blue!8, rounded corners=2pt, minimum width=2.0cm, minimum height=0.38cm, font=\fontsize{6.0}{7.0}\selectfont, align=center},
+  fused/.style={rectangle, draw=black, fill=orange!20, rounded corners=2pt, minimum width=2.3cm, minimum height=0.42cm, font=\fontsize{6.5}{7.5}\selectfont\bfseries, align=center},
+  head/.style={rectangle, draw=black, fill=green!12, rounded corners=2pt, minimum width=2.0cm, minimum height=0.38cm, font=\fontsize{6.0}{7.0}\selectfont, align=center},
+  arrow/.style={-{Stealth[scale=0.7]}, thick}
+]
+  \node[box] (tab) at (0, 1.35) {Tabular Features\\$\mathbf{x}_{\text{tab}} \in \mathbb{R}^8$};
+  \node[box] (gnn) at (2.4, 1.35) {Locality Graph Nodes\\$X \in \mathbb{R}^{152 \times 11}, \hat{A}$};
+  \node[box] (comm) at (4.8, 1.35) {Commute Vectors\\$\mathbf{x}_{\text{comm}} \in \mathbb{R}^{15}$};
+
+  \node[box, fill=blue!15] (ptab) at (0, 0.70) {Tabular MLP\\Linear $\to$ ReLU $\to$ Drop\\$h_{\text{tab}} \in \mathbb{R}^{64}$};
+  \node[box, fill=purple!12] (pgnn) at (2.4, 0.70) {GDAGSpatialEncoder\\2-layer GDAG Conv\\$h_{\text{loc}} \in \mathbb{R}^{32}$};
+  \node[box, fill=blue!15] (pcomm) at (4.8, 0.70) {Commute MLP\\Linear $\to$ ReLU\\$h_{\text{comm}} \in \mathbb{R}^{32}$};
+
+  \node[fused] (fuse) at (2.4, 0.08) {Cross-Modal Feature Concatenation: $h_{\text{fused}} = [h_{\text{tab}} \parallel h_{\text{loc}} \parallel h_{\text{comm}}] \in \mathbb{R}^{128}$};
+
+  \node[box, fill=orange!30] (trunk) at (2.4, -0.45) {Regression Trunk (Linear $128 \to 64 \to 32$)};
+
+  \node[head] (mu) at (1.1, -0.98) {Mean Head ($\mu$)\\Linear $32 \to 1$};
+  \node[head] (logvar) at (3.7, -0.98) {LogVar Head ($s$)\\Linear $32 \to 1$ (Clamped)};
+
+  \draw[arrow] (tab) -- (ptab);
+  \draw[arrow] (gnn) -- (pgnn);
+  \draw[arrow] (comm) -- (pcomm);
+  \draw[arrow] (ptab) -- (fuse.north -| ptab);
+  \draw[arrow] (pgnn) -- (fuse.north);
+  \draw[arrow] (pcomm) -- (fuse.north -| pcomm);
+  \draw[arrow] (fuse) -- (trunk);
+  \draw[arrow] (trunk.south) -- ++(0,-0.08) -| (mu.north);
+  \draw[arrow] (trunk.south) -- ++(0,-0.08) -| (logvar.north);
+\end{tikzpicture}
+\captionof{figure}{Implemented Hybrid GDAG-GNN Architecture forward pass.}
+\label{fig:arch_flow}
+\end{center}
+\vspace{-11pt}
+
+\begin{multicols}{2}
+
+\section{Hybrid GDAG-GNN Architecture}
+The model in \texttt{src/models.py} (\texttt{HybridGDAGHousingModel}) combines three representation paths:
+\begin{enumerate}[leftmargin=*,noitemsep,topsep=1pt]
+  \item \textbf{Tabular Encoder:} Projects 8 tabular features through Linear(8, 64) $\to$ ReLU $\to$ Dropout(0.25) to generate $h_{\text{tab}} \in \mathbb{R}^{64}$.
+  \item \textbf{Spatial GNN Encoder:} 2-layer \texttt{GDAGGraphConvLayer} operating on normalized Dual Adjacency Matrix $\hat{A}$:
+  \begin{equation}
+  H^{(l+1)} = \text{ReLU}\left( \hat{A} H^{(l)} W^{(l)} + \mathbf{b}^{(l)} \right)
+  \end{equation}
+  producing $H \in \mathbb{R}^{152 \times 32}$. For each property, the locality embedding $h_{\text{loc}} = H[\text{locality\_id}]$ is indexed.
+  \item \textbf{Commute Projection:} Projects 15 commute vectors through Linear(15, 32) $\to$ ReLU to produce $h_{\text{comm}} \in \mathbb{R}^{32}$.
+  \item \textbf{Cross-Modal Fusion \& Trunk:} Concatenates $h_{\text{fused}} = [h_{\text{tab}} \,\|\, h_{\text{loc}} \,\|\, h_{\text{comm}}] \in \mathbb{R}^{128}$ and passes through Linear(128, 64) $\to$ ReLU $\to$ Dropout $\to$ Linear(64, 32) $\to$ ReLU.
+\end{enumerate}
+
+\textbf{Discrepancy Note:} Production code implements \texttt{GDAGGraphConvLayer} (Nature 2025 formulation) rather than GraphSAGE/GAT.
+
+\section{Price Inversion and Valuation Units}
+The mean head outputs log-price $\hat{\mu} = \hat{y} = \ln(P_{\text{Lakhs}})$. The valuation transformations are:
+\begin{equation}
+\hat{P}_{\text{Lakhs}} = \exp(\hat{\mu}), \quad \hat{P}_{\text{INR}} = \text{round}(\hat{P}_{\text{Lakhs}}, 2) \times 100,000
+\end{equation}
+Unit valuation is $\text{Price per sqft} = \hat{P}_{\text{INR}} / \text{total\_sqft}$.
+
+\section{Uncertainty Quantification}
+\subsection{Heteroscedastic Aleatoric Uncertainty}
+Captures observation noise (interior finish, floor level, view). The network predicts log-variance $s = \ln(\sigma^2_{\text{aleatoric}}) \in [-7, 7]$, trained under Gaussian Negative Log-Likelihood (NLL):
+\begin{equation}
+\mathcal{L}_{\text{NLL}} = \frac{1}{2} \sum_{i=1}^B \left[ \exp(-s_i) (y_i - \mu_i)^2 + s_i \right]
+\end{equation}
+
+\subsection{Monte Carlo Dropout Epistemic Uncertainty}
+Evaluates parameter uncertainty across $T=30$ stochastic passes with dropout ($p=0.25$) enabled at evaluation:
+\begin{equation}
+\mu_{\text{pred}} = \frac{1}{T}\sum_{t=1}^T \mu^{(t)}, \quad \sigma^2_{\text{epistemic}} = \frac{1}{T}\sum_{t=1}^T (\mu^{(t)} - \mu_{\text{pred}})^2
+\end{equation}
+\begin{equation}
+\sigma^2_{\text{total}} = \sigma^2_{\text{epistemic}} + \frac{1}{T}\sum_{t=1}^T \exp(s^{(t)})
+\end{equation}
+
+\section{Split Conformal Prediction}
+The calibrator computes absolute residuals $R_i = |y_i - \hat{\mu}_i|$ on a held-out calibration set. The empirical quantile threshold for $\alpha = 0.10$ is $\hat{q} = \text{Quantile}_{\lceil (n+1)(1-\alpha) \rceil / n}(R) = 0.4113$. Inverting the log-space interval $[\hat{\mu} \pm \hat{q}]$ yields the INR interval:
+\begin{equation}
+C(X) = \left[ \exp(\hat{\mu} - \hat{q}), \, \exp(\hat{\mu} + \hat{q}) \right] \times 100,000
+\end{equation}
+The multiplicative ratio is $\exp(2\hat{q}) = \exp(0.8226) \approx 2.276\times$.
+
+\end{multicols}
+
+\newpage
+
+% =============================================================================
+% PAGE 3: EXPERIMENTS, RESULTS, UNIQUENESS AND LIMITATIONS
+% =============================================================================
+
+\begin{center}
+  {\fontsize{12}{13.5}\selectfont\bfseries Does Bangalore Traffic Explain House Prices? Uncertainty-Aware Price Prediction\par\vspace{1.5pt}
+   with Road-Network GNNs and Bayesian Heads}\par\vspace{2pt}
+  {\fontsize{8.2}{9.2}\selectfont\scshape Part III: Empirical Evaluation, Benchmarks, Uniqueness, and Documented Limitations}
+\end{center}
+\vspace{-8pt}
+\noindent\rule{\textwidth}{0.4pt}
+\vspace{-11pt}
+
+\vspace{-2pt}
+\begin{center}
+\captionof{table}{Verified empirical benchmark results from \texttt{models/benchmark\_results\_corrected.csv}.}
+\label{tab:benchmarks}
+\fontsize{7.0}{8.2}\selectfont
+\renewcommand{\arraystretch}{0.90}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrrr}
+\toprule
+\textbf{Experiment Tier} & \textbf{Evaluation Split} & \textbf{RMSE} & \textbf{MAE} & \textbf{MAPE (\%)} & \textbf{$R^2$} & \textbf{NLL} & \textbf{90\% PICP (\%)} & \textbf{CRPS} \\
+\midrule
+\textbf{Exp 1: Baseline XGBoost (Corrected)} & Random Test & 0.2654 & 0.2075 & 5.09 & 0.6744 & --- & --- & --- \\
+\textbf{Exp 1: Baseline MLP (Corrected)} & Random Test & 0.3031 & 0.2399 & 5.72 & 0.5754 & --- & --- & --- \\
+\textbf{Exp 2: XGBoost (+ Commute, Corrected)} & Random Test & \textbf{0.2243} & \textbf{0.1718} & \textbf{4.20} & \textbf{0.7674} & --- & --- & --- \\
+\textbf{Exp 3: GDAG-GNN (Heteroscedastic)} & Random Test & 0.2399 & 0.1871 & 4.52 & 0.7340 & --- & --- & --- \\
+\textbf{Exp 4: MC Dropout (Epistemic + Aleatoric)} & Random Test & 0.2391 & 0.1867 & 4.52 & 0.7357 & \textbf{-0.0422} & \textbf{91.44} & \textbf{0.1321} \\
+\textbf{Exp 4: Split Conformal Prediction} & Random Test & 0.2399 & 0.1871 & 4.52 & 0.7340 & -0.0070 & \textbf{90.37} & 0.1340 \\
+\midrule
+\textbf{Exp 1: Baseline XGBoost (LLO)} & 5-Fold LLO & 0.2719 $\pm$ 0.0226 & --- & --- & --- & --- & --- & --- \\
+\textbf{Exp 2: XGBoost (+ Commute, LLO)} & 5-Fold LLO & \textbf{0.2649 $\pm$ 0.0173} & --- & --- & --- & --- & --- & --- \\
+\textbf{Exp 3: GDAG-GNN (Transductive LLO)} & 5-Fold LLO (Transductive) & 0.2749 $\pm$ 0.0204 & --- & --- & --- & --- & 87.15 & --- \\
+\textbf{Exp 3: GDAG-GNN (Inductive LLO)} & 5-Fold LLO (Inductive) & 0.2693 $\pm$ 0.0180 & --- & --- & --- & --- & 88.25 & --- \\
+\bottomrule
+\end{tabular*}
+\end{center}
+\vspace{-8pt}
+
+\begin{multicols}{2}
+
+\section{Experimental Setup and Protocols}
+Experiments are orchestrated via \texttt{scripts/run\_all\_experiments\_corrected.py}:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=1pt]
+  \item \textbf{Random Split:} 70\% train, 15\% validation, 15\% test. Listings from the same locality appear in both train and test partitions.
+  \item \textbf{Transductive 5-Fold LLO:} Localities are partitioned into 5 disjoint spatial folds. All 152 nodes and adjacency edges exist in the graph, but listings in held-out test localities are unobserved during training.
+  \item \textbf{Inductive 5-Fold LLO:} Held-out locality nodes and their adjacency connections are completely masked during GNN message passing, evaluating out-of-graph inductive extrapolation.
+\end{itemize}
+
+\section{Plain-Language Findings and Interpretation}
+\textbf{1. Commute Friction Strongly Explains Prices:} Incorporating commute times reduces XGBoost RMSE from 0.2654 to 0.2243---a \textbf{15.7\% relative error reduction}---and increases $R^2$ from 0.6744 to 0.7674. This proves that travel time to tech clusters explains substantial price variance beyond tabular attributes.
+
+\textbf{2. Does the GNN Outperform XGBoost on Point Predictions?} \textbf{No.} Commute XGBoost achieves RMSE 0.2243, outperforming the GDAG-GNN (RMSE 0.2399). Gradient-boosted decision trees naturally excel on heterogeneous tabular features. However, XGBoost cannot learn graph-structured topological embeddings or quantify calibrated Bayesian uncertainties.
+
+\textbf{3. Uncertainty Calibration Breakthrough:} Epistemic MC Dropout alone provided only 30.56\% coverage. Incorporating the heteroscedastic head raised 90\% PICP coverage to \textbf{91.44\%}, demonstrating that market observation noise dominates model parameter uncertainty ($\bar{\sigma}_{\text{aleatoric}} = 0.2386$ vs. $\bar{\sigma}_{\text{epistemic}} = 0.0622$).
+
+\textbf{4. Generalization to Unseen Localities (LLO):} In Leave-Locality-Out evaluation, where test localities are unobserved during training, performance degrades gracefully (Inductive LLO RMSE: 0.2693). Conformal coverage drops from 90.37\% (random test) to \textbf{88.25\%} on unseen localities due to spatial covariate shift breaking exact exchangeability.
+
+\section{What Makes This Project Unique?}
+This project synthesizes seven distinct methodological components:
+\begin{enumerate}[leftmargin=*,noitemsep,topsep=1pt]
+  \item \textbf{Multi-Modal Fusion:} Integrates structural tabular property features with spatial road network graph topology and directional commute vectors.
+  \item \textbf{Dual Adjacency Graph:} Fuses static physical road distance decay ($A_{\text{static}}$) with dynamic multi-hub commute correlation ($A_{\text{dynamic}}$).
+  \item \textbf{Polycentric Employment Routing:} Replaces simplistic Euclidean CBD distance with modeled travel times to 5 distinct IT clusters.
+  \item \textbf{Heteroscedastic Aleatoric Head:} Learns input-dependent market noise attenuation via Gaussian negative log-likelihood ($s \in [-7, 7]$).
+  \item \textbf{Epistemic MC Dropout:} Quantifies model parameter variance across 30 stochastic inference passes.
+  \item \textbf{Distribution-Free Split Conformal Calibration:} Computes exact finite-sample 90\% coverage intervals ($\hat{q} = 0.4113$).
+  \item \textbf{Strict Leave-Locality-Out Evaluation:} Validates both Transductive and Inductive spatial extrapolation on completely unobserved neighborhoods.
+\end{enumerate}
+
+\section{Documented Limitations and Future Directions}
+\begin{enumerate}[leftmargin=*,noitemsep,topsep=1pt]
+  \item \textbf{Modelled vs. Live Traffic:} Commute features are derived from static network routing and speed multipliers, not real-time GPS probe streams (e.g., live Google Maps/TomTom APIs).
+  \item \textbf{Locality Granularity:} The spatial graph operates at the level of 152 locality centroids. Micro-scale road variations within large suburbs (e.g., Whitefield) are smoothed.
+  \item \textbf{Unobserved Micro-Attributes:} Tabular listings lack data on high-rise floor level, park views, and builder brand reputation, which are absorbed into the aleatoric variance.
+  \item \textbf{Spatial Exchangeability Violation:} Conformal coverage decreases on unobserved peripheral localities due to spatial covariate shift.
+\end{enumerate}
+
+\section{Conclusion}
+This project demonstrates that residential property prices in Bangalore are strongly associated with road-network connectivity and directional commute friction to major employment hubs. By combining a Gaussian Dual Adjacency Graph Neural Network (GDAG-GNN) with a heteroscedastic negative log-likelihood head, Monte Carlo Dropout, and split conformal calibration, the proposed system provides reliable point valuations alongside statistically grounded uncertainty intervals. Comprehensive evaluation confirms that while tree-based models achieve superior point accuracy, the hybrid GNN uniquely enables spatial topological representation learning and calibrated uncertainty quantification across both observed and unobserved urban localities.
+
+\end{multicols}
+
+\end{document}

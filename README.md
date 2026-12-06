@@ -50,10 +50,17 @@ Our spatial modeling pipeline incorporates the mathematical framework and findin
 │   ├── bangalore_locality_graph_nodes.csv         # Inductive non-leaked GNN node features
 │   └── bangalore_graph_pyg.pt                     # PyTorch Geometric tensor bundle
 ├── notebooks/
+│   ├── 00_complete_research_pipeline.ipynb           # MASTER RESEARCH PIPELINE: Full End-to-End Dataset to Prediction
 │   ├── 01_bangalore_gdag_preprocessing_and_eda.ipynb # Data ingestion, IQR cleaning & spatial EDA
 │   ├── 02_gaussian_dual_adjacency_graph_gdag.ipynb   # Gaussian Dual Adjacency Matrix (DAM) & PyG
 │   ├── 03_baseline_models_exp1_and_exp2.ipynb        # Exp 1 Tabular vs Exp 2 Commute-Aware models
 │   └── 04_gdag_gnn_and_bayesian_uncertainty_exp3_exp4.ipynb # Exp 3 GNN & Exp 4 Uncertainty Quantification
+├── reports/
+│   ├── DATA_LINEAGE_REPORT.md                        # Dataset provenance, 10009 vs 10008 rows, & feature ancestry
+│   ├── FINAL_MODEL_DECISION.md                       # Comprehensive empirical benchmark & final model selection
+│   ├── PIPELINE_EXECUTION_REPORT.md                  # Test suites, environment specs, & reproducibility audit
+│   ├── literature_review.pdf                         # Academic one-page LaTeX literature review
+│   └── PROJECT_TECHNICAL_EXPLANATION.pdf             # Complete 3-page LaTeX technical project explanation
 ├── src/
 │   ├── logger.py                                  # Process telemetry and rotating server logger
 │   ├── gdag_preprocessing.py                      # Algorithm 1: Local-Global Invariant IQR & Min-Max
@@ -101,6 +108,19 @@ Our spatial modeling pipeline incorporates the mathematical framework and findin
 git clone https://github.com/hihihi-svg/Does-Bangalore-Traffic-Explain-House-Prices-.git
 cd Does-Bangalore-Traffic-Explain-House-Prices-
 pip install -r requirements.txt # or: pip install torch pandas numpy xgboost rapidfuzz psutil matplotlib seaborn
+```
+
+### Master Research Pipeline Notebook
+The central, self-contained walkthrough of the entire project from raw data to single-property prediction is contained in:
+`notebooks/00_complete_research_pipeline.ipynb`
+
+To open and run the notebook:
+```bash
+# Option 1: Jupyter Notebook / Lab
+jupyter notebook notebooks/00_complete_research_pipeline.ipynb
+
+# Option 2: Automated headless re-execution
+python scripts/execute_master_pipeline.py
 ```
 
 ### Run Pipeline & Tests
